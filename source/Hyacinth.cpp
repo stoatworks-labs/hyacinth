@@ -1,5 +1,7 @@
 #include "Hyacinth.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -105,6 +107,18 @@ static_assert( PT_COUNT - PT_ABOUT_FIRST == stoatworks::about::kParamCount,
                "the About run no longer matches StoatworksAbout.h" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	hyacinth::diag::init();
+	hyacinth::diag::info( message );
+}
+} // namespace
+
 HyacinthPlugin::HyacinthPlugin()
 {
 	SetMinInputs( 1 );
@@ -150,11 +164,18 @@ HyacinthPlugin::HyacinthPlugin()
 		SetParamGroup( i, "About" );
 
 	spiral = Spiral();
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------
 FFResult HyacinthPlugin::InitGL( const FFGLViewportStruct* vp )
 {
+	//Compiling through ffglex leaves the program at 0, and building the quad
+	//the host's vertex array and array buffer.
+	ScopedGLState restore;
 	diag::init();
 	diag::info( std::string( "GL vendor=" ) + glStringOrUnknown( GL_VENDOR ) + " renderer=" + glStringOrUnknown( GL_RENDERER )
 	            + " version=" + glStringOrUnknown( GL_VERSION ) );
@@ -230,6 +251,30 @@ void HyacinthPlugin::UpdateClock()
 	if( ++clockFrames == 60 )
 		diag::info( "host clock at frame 60: raw=" + std::to_string( raw ) + " scale=" + std::to_string( clockScale )
 		            + " seconds=" + std::to_string( now ) );
+}
+
+//---------------------------------------------------------------------------
+//Resolume draws each instant more than once -- its preview, its output, its
+//thumbnails -- with SetTime repeating the same time. The tracker stepped per
+//draw: each repeat searched the same picture again, so its velocity (an
+//average of the last few steps) fell toward zero, the template learned two
+//or three times as fast, and the frame count ran ahead -- the preview and
+//the output followed the subject differently. Before the unit is settled
+//the clock runs on the wall, which moves between the draws of one instant,
+//so the focus pull and the orbs moved between them too. A draw whose host
+//time moved by less than kRepeatSeconds is a repeat and moves nothing -- not
+//the tracker, the clock, nor the vote's baseline -- for up to kMaxRepeats in
+//a row; more is a host clock that has stopped, and the draws count again. In
+//raw units until the unit is known: a repeat is exactly 0 in either.
+bool HyacinthPlugin::repeatDraw()
+{
+	if( !repeatGuard || hostTime < 0.0 || lastDrawHostTime < 0.0 )
+		return false;
+	const double step = ( hostTime - lastDrawHostTime ) * ( clockScale != 0.0 ? clockScale : 1.0 );
+	if( step >= 0.0 && step < kRepeatSeconds )
+		return ++repeatRun <= kMaxRepeats;
+	repeatRun = 0;
+	return false;
 }
 
 //---------------------------------------------------------------------------
@@ -361,7 +406,14 @@ FFResult HyacinthPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 	//---------------------------------------------------------------------
 	// Time.
 	//---------------------------------------------------------------------
-	UpdateClock();
+	const bool repeat = repeatDraw();
+	if( repeat )
+		++repeatDraws;
+	else
+	{
+		UpdateClock();
+		lastDrawHostTime = hostTime;
+	}
 	if( settledJump )
 	{
 		lastNow     = -1.0;
@@ -541,12 +593,14 @@ FFResult HyacinthPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 		set( "TemplateStep", f( stepHeights / aspect ), f( stepHeights ) );
 		set( "GrabPos", focusX, focusY );
 	};
-	trackerRan = trackRuns;
-	if( trackRuns )
+	//A repeat draw searches nothing (repeatDraw) -- unless it must grab: a
+	//track that has never been taken has no state to draw from.
+	const bool grab   = params[ PT_GRAB ] > 0.5f;
+	const bool moved  = std::fabs( focusX - lastFocusX ) > 1e-6f || std::fabs( focusY - lastFocusY ) > 1e-6f;
+	const bool regrab = trackRuns && ( firstFrame || !wasTracking || ( grab && !lastGrab ) || moved );
+	trackerRan        = trackRuns && ( regrab || !repeat );
+	if( trackerRan )
 	{
-		const bool grab  = params[ PT_GRAB ] > 0.5f;
-		const bool moved = std::fabs( focusX - lastFocusX ) > 1e-6f || std::fabs( focusY - lastFocusY ) > 1e-6f;
-		const bool regrab = firstFrame || !wasTracking || ( grab && !lastGrab ) || moved;
 		if( regrab )
 		{
 			++regrabs;
@@ -618,10 +672,13 @@ FFResult HyacinthPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 			templateCur = 1 - templateCur;
 		}
 	}
-	wasTracking = trackRuns;
-	lastGrab    = params[ PT_GRAB ] > 0.5f;
-	lastFocusX  = focusX;
-	lastFocusY  = focusY;
+	if( !repeat || regrab )
+	{
+		wasTracking = trackRuns;
+		lastGrab    = grab;
+		lastFocusX  = focusX;
+		lastFocusY  = focusY;
+	}
 
 	//---------------------------------------------------------------------
 	// 3. The estimated depths, and the guided filter.
@@ -964,6 +1021,8 @@ FFResult HyacinthPlugin::ProcessOpenGL( ProcessOpenGLStruct* pgl )
 //---------------------------------------------------------------------------
 FFResult HyacinthPlugin::DeInitGL()
 {
+	//Freeing the quad, the programs and the buffers goes through ffglex.
+	ScopedGLState restore;
 	for( auto& program : programs )
 		program.FreeGLResources();
 	for( auto& cache : locations )

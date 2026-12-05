@@ -1,0 +1,282 @@
+{
+  "SW Hyacinth": {
+    "uid": "HY01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "kept"
+      },
+      {
+        "name": "Mode",
+        "type": "choice",
+        "options": [
+          "Depth of Field",
+          "Bokeh Only"
+        ],
+        "default": "Depth of Field",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Blur Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.375
+      },
+      {
+        "name": "Depth From",
+        "type": "kept"
+      },
+      {
+        "name": "Plane Angle",
+        "type": "kept"
+      },
+      {
+        "name": "Horizon",
+        "type": "kept"
+      },
+      {
+        "name": "Radius",
+        "type": "kept"
+      },
+      {
+        "name": "Depth Edges",
+        "type": "kept"
+      },
+      {
+        "name": "Depth Invert",
+        "type": "kept"
+      },
+      {
+        "name": "Focus",
+        "type": "kept"
+      },
+      {
+        "name": "Focus Depth",
+        "type": "kept"
+      },
+      {
+        "name": "Focus X",
+        "type": "kept"
+      },
+      {
+        "name": "Focus Y",
+        "type": "kept"
+      },
+      {
+        "name": "Track Size",
+        "type": "kept"
+      },
+      {
+        "name": "Focus Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3162277638912201
+      },
+      {
+        "name": "Shape",
+        "type": "choice",
+        "options": [
+          "Iris",
+          "Mirror",
+          "Star",
+          "Heart"
+        ],
+        "default": "Iris",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Blades",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.4444444477558136
+      },
+      {
+        "name": "Blade Curve",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Iris Rotate",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Cat Eye",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Swirl",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Squeeze",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Bubble",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.625
+      },
+      {
+        "name": "Onion Rings",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Fringe",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Highlights",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Threshold",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.75
+      },
+      {
+        "name": "Orbs",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Orb Count",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Orb Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5119160413742065
+      },
+      {
+        "name": "Orb Drift",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.25
+      },
+      {
+        "name": "Flare",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Flare From",
+        "type": "choice",
+        "options": [
+          "Highlights",
+          "Light",
+          "Tracked"
+        ],
+        "default": "Highlights",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Light X",
+        "type": "kept"
+      },
+      {
+        "name": "Light Y",
+        "type": "kept"
+      },
+      {
+        "name": "Ghosts",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Halo",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "Starburst",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Streak",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Dirt",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Show",
+        "type": "kept"
+      },
+      {
+        "name": "Mix",
+        "type": "kept"
+      }
+    ]
+  }
+}

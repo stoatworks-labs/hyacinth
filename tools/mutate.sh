@@ -56,6 +56,8 @@ MUTANTS=(
 	"source/Shaders.cpp|		energy = hooked( kHookNoEnergy ) ? e / CellAreaPx : e / ( unit * radius * radius * Squeeze * swirlOf( field ) );|		energy = hooked( kHookNoEnergy ) ? e / CellAreaPx : e * ( unit * radius * radius * Squeeze * swirlOf( field ) );|--energy|GLSL: a disc's light multiplied by its area, not spread over it, / -> *"
 	"source/Controls.cpp|	return low * std::pow( high / low, clamp01( v ) );|	return low * std::pow( high * low, clamp01( v ) );|--controls|C++: every geometric slider off its top, / -> *"
 	"source/Controls.cpp|constexpr double kBlurMost       = 0.08;|constexpr double kBlurMost       = 0.09;|--controls|C++: Blur Size's top an eighth wider than the table says, 8 -> 9"
+	"source/Hyacinth.cpp|	if( step >= 0.0 && step < kRepeatSeconds )|	if( step >= 1.0 && step < kRepeatSeconds )|--repeats|C++: no draw is ever a repeat of the instant before, 0 -> 1"
+	"source/Hyacinth.cpp|		return ++repeatRun <= kMaxRepeats;|		return ++repeatRun >= kMaxRepeats;|--repeats|C++: a stopped clock's draws taken as repeats for ever, and the first seven not, < -> >"
 )
 
 limit() {

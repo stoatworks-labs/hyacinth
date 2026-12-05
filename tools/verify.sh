@@ -175,9 +175,12 @@ fi
 step "Checks (this Mac's GPU, 1280x720 and 320x180)"
 #---------------------------------------------------------------------------
 # Every claim AGENTS.md makes, in the order it makes them. cues, names and
-# controls need no GL context and run once.
+# controls need no GL context and run once. repeats and diag run once too, on
+# this GPU: repeats compares draws bit for bit, which Apple's software
+# renderer does not promise (see drawsAgreeWithin in hytest), and diag is
+# about the disk, not the picture.
 CHECKS="passthrough coc energy shape fringe starburst ghosts occlusion depth focus track clock state"
-for check in $CHECKS cues names controls; do
+for check in $CHECKS repeats diag cues names controls; do
 	if out=$( "$HYTEST" --$check 2>&1 ); then
 		printf '   ok   hytest --%s: %s checks\n' "$check" "$( printf '%s\n' "$out" | grep -c '^  ok' )"
 	else
@@ -201,6 +204,20 @@ for check in $CHECKS; do
 		fail "hytest --$check on the software renderer -- run: HYTEST_RENDERER=software $HYTEST --$check --size 320x180"
 	fi
 done
+
+#---------------------------------------------------------------------------
+step "Repeat draws (Resolume draws each instant two or more times)"
+#---------------------------------------------------------------------------
+# The film of the street with the tracker on the rolling ball, orbs drifting
+# and the flare on the track, drawn once a frame and three times a frame at
+# the same host time: the same bytes.
+film=( --film 45 --size 320x180 --set "Focus=Track" --set "Orbs=0.6" --set "Orb Drift=1" --set "Flare=0.6" --set "Flare From=Tracked" )
+once=$( mktemp ); thrice=$( mktemp )
+"$HYTEST" "${film[@]}" > "$once" 2>/dev/null || fail "--film (drawn once)"
+"$HYTEST" "${film[@]}" --repeat 3 > "$thrice" 2>/dev/null || fail "--film --repeat 3"
+cmp -s "$once" "$thrice" || fail "45 frames drawn three times an instant differ from the same frames drawn once ($( cmp -l "$once" "$thrice" | wc -l | tr -d ' ' ) bytes)"
+echo "ok   45 frames of the tracked street, drawn three times an instant: byte for byte the frames drawn once"
+rm -f "$once" "$thrice"
 
 #---------------------------------------------------------------------------
 step "Offline (what a runner without GL could run)"
@@ -276,6 +293,22 @@ step "Dead controls"
 #---------------------------------------------------------------------------
 # The only thing that catches a uniform whose name does not match the C++.
 python3 tools/sweep.py --build "$BUILD" || fail "a dead control"
+
+#---------------------------------------------------------------------------
+# Arena presets: the XML compiled into the plugin (presets/arena/**.xml) must be
+# what presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+#---------------------------------------------------------------------------
+step "Arena presets"
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	printf '   skipped: no kit at %s -- presets/arena/**.xml is UNCHECKED\n' "$KIT"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	printf '   ok   presets/arena/**.xml agrees with presets/arena.json\n'
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
+fi
 
 #---------------------------------------------------------------------------
 step "Cost"

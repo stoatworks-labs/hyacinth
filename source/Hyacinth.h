@@ -118,8 +118,20 @@ public:
 		return areaBuilds;
 	}
 
+	/// Draws taken as a repeat of the instant before (see repeatDraw).
+	int RepeatDraws() const
+	{
+		return repeatDraws;
+	}
+	/// Off: every draw advances, as before the guard (a negative control).
+	void SetRepeatGuardForTest( bool on )
+	{
+		repeatGuard = on;
+	}
+
 private:
 	void UpdateClock();
+	bool repeatDraw();
 	bool ensureBuffers( int width, int height );
 	void use( shaders::Pass pass );
 	void into( PassBuffer& target );
@@ -207,6 +219,17 @@ private:
 	bool settledJump    = false;
 	double driftPhase   = 0.0;
 	double twinklePhase = 0.0;
+
+	//-------------------------------------------------------------------
+	// Resolume draws each instant two or more times (preview, output,
+	// thumbnails) with SetTime repeating the same time. The fleet's guard.
+	//-------------------------------------------------------------------
+	static constexpr double kRepeatSeconds = 0.0005;
+	static constexpr int kMaxRepeats       = 8;
+	double lastDrawHostTime = -1.0;
+	int repeatRun           = 0;
+	int repeatDraws         = 0;
+	bool repeatGuard        = true;
 
 	int hooks = 0;
 };

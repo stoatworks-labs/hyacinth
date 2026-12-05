@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace hyacinth::diag
@@ -55,6 +57,10 @@ std::string logDirectory()
 #endif
 }
 
+/// Make the log directory, WITHOUT a shell: mkdir(2) one component at a
+/// time. This was `std::system( "mkdir -p '...'" )` -- a fork and exec on the
+/// host's thread, several milliseconds, and broken by a quote in $HOME. It
+/// runs from InitGL (the first log line), never from the constructor.
 void createDirectories( const std::string& path )
 {
 #if defined( _WIN32 )
@@ -67,8 +73,14 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	std::string partial;
+	for( size_t i = 0; i < path.size(); ++i )
+	{
+		partial += path[ i ];
+		if( path[ i ] == '/' && partial.size() > 1 )
+			(void)::mkdir( partial.c_str(), 0755 );
+	}
+	(void)::mkdir( path.c_str(), 0755 );
 #endif
 }
 

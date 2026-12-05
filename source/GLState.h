@@ -21,6 +21,9 @@ namespace hyacinth
 */
 struct SavedGLState
 {
+	/// Every unit a pass binds: Hyacinth.cpp's kUnitCount.
+	static constexpr int kUnits = 9;
+
 	GLint viewport[ 4 ];
 	GLboolean blend;
 	GLint blendSrcRGB;
@@ -36,6 +39,19 @@ struct SavedGLState
 	GLint arrayBuffer;
 	GLint activeTexture;
 	GLboolean colourMask[ 4 ];
+	//The rest of what InitGL, DeInitGL and the passes touch. ffglex's Scoped*
+	//bindings and the passes' own unbinding leave 0 behind, not the host's:
+	//its program, the texture on each unit, its framebuffers. Building the
+	//quad leaves the host's vertex array and array buffer at 0 from InitGL,
+	//and freeing it does the same from DeInitGL.
+	GLint program;
+	GLint textures[ kUnits ];
+	GLint drawFramebuffer;
+	GLint readFramebuffer;
+	GLint packBuffer;
+	GLint unpackBuffer;
+	GLint packAlignment;
+	GLint unpackAlignment;
 
 	void Capture()
 	{
@@ -65,6 +81,19 @@ struct SavedGLState
 		//The count pass turns colour writes off; a host that found them off
 		//would draw nothing after us.
 		glGetBooleanv( GL_COLOR_WRITEMASK, colourMask );
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &drawFramebuffer );
+		glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &readFramebuffer );
+		glGetIntegerv( GL_PIXEL_PACK_BUFFER_BINDING, &packBuffer );
+		glGetIntegerv( GL_PIXEL_UNPACK_BUFFER_BINDING, &unpackBuffer );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &packAlignment );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpackAlignment );
+		for( int u = 0; u < kUnits; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ u ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 	}
 
 	void Restore() const
@@ -90,12 +119,25 @@ struct SavedGLState
 		//across plugin calls would otherwise find it gone.
 		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
 		glBindBuffer( GL_ARRAY_BUFFER, static_cast< GLuint >( arrayBuffer ) );
+		for( int u = kUnits - 1; u >= 0; --u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ u ] ) );
+		}
 		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 		glColorMask( colourMask[ 0 ], colourMask[ 1 ], colourMask[ 2 ], colourMask[ 3 ] );
+		glUseProgram( static_cast< GLuint >( program ) );
+		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, static_cast< GLuint >( drawFramebuffer ) );
+		glBindFramebuffer( GL_READ_FRAMEBUFFER, static_cast< GLuint >( readFramebuffer ) );
+		glBindBuffer( GL_PIXEL_PACK_BUFFER, static_cast< GLuint >( packBuffer ) );
+		glBindBuffer( GL_PIXEL_UNPACK_BUFFER, static_cast< GLuint >( unpackBuffer ) );
+		glPixelStorei( GL_PACK_ALIGNMENT, packAlignment );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, unpackAlignment );
 	}
 };
 
 /// Capture on the way in, restore on the way out, whichever way out it is.
+/// ProcessOpenGL, InitGL and DeInitGL each hold one.
 struct ScopedGLState
 {
 	SavedGLState saved;
@@ -106,6 +148,10 @@ struct ScopedGLState
 		glDisable( GL_DEPTH_TEST );
 		glDisable( GL_CULL_FACE );
 		glDisable( GL_SCISSOR_TEST );
+		//A buffer allocated with glTexImage2D( ..., nullptr ) while the host
+		//has an unpack buffer bound is filled from that buffer instead.
+		glBindBuffer( GL_PIXEL_PACK_BUFFER, 0 );
+		glBindBuffer( GL_PIXEL_UNPACK_BUFFER, 0 );
 	}
 	~ScopedGLState()
 	{

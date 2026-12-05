@@ -58,6 +58,10 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <dirent.h>
+#include <filesystem>
+#include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
 
@@ -163,6 +167,10 @@ bool writePng( const std::string& path, int width, int height, const Floats& rgb
 // The context.
 //---------------------------------------------------------------------------
 bool g_software = false;
+
+/// --repeat N: every frame drawn N times at the same host time, as Resolume
+/// draws its preview, output and thumbnails of one instant.
+int g_repeat = 1;
 
 /// How far apart two pixels are, the worst channel, relative to the larger;
 /// alpha must match exactly.
@@ -549,6 +557,8 @@ struct Rig
 	/// The host's clock: SetTime( origin + seconds x unit ), declared to the
 	/// plugin as `clockScale` seconds a unit.
 	double timeOrigin = 0.0, timeUnit = 1.0, clockScale = 1.0;
+	/// Draws of each frame, all at its host time (--repeat).
+	int repeat = g_repeat;
 	std::function< void( int ) > beforeFrame;
 
 	ProcessOpenGLStruct process    = {};
@@ -651,15 +661,24 @@ struct Rig
 			if( bpm > 0.0 )
 				plugin.SetBeatInfo( static_cast< float >( bpm ), static_cast< float >( std::fmod( Seconds( frame ) * bpm / 240.0, 1.0 ) ) );
 			++frame;
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
-			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
-			}
+			for( int draw = 0; draw < std::max( repeat, 1 ); ++draw )
+				if( !Draw() )
+					return false;
+		}
+		return true;
+	}
+
+	/// One draw, at whatever time was last sent.
+	bool Draw()
+	{
+		glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+		glViewport( 0, 0, width, height );
+		glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+		glClear( GL_COLOR_BUFFER_BIT );
+		if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+		{
+			std::fprintf( stderr, "ProcessOpenGL failed\n" );
+			return false;
 		}
 		return true;
 	}
@@ -888,6 +907,7 @@ struct Perturb
 	int hooks           = 0;    ///< shaders::Hook bits
 	bool clockAsSeconds = false;///< --clock: a millisecond host taken for a seconds one
 	bool cuesRamp       = false;///< --cues: every control ramps
+	bool repeatsAdvance = false;///< --repeats: every draw advances, the guard off
 };
 
 using CheckFn = int ( * )( const Perturb& );
@@ -903,6 +923,7 @@ std::vector< Raster > kRasters = { { 1280, 720 }, { 320, 180 } };
 void applyPerturb( Rig& rig, const Perturb& perturb )
 {
 	rig.plugin.SetHooksForTest( perturb.hooks );
+	rig.plugin.SetRepeatGuardForTest( !perturb.repeatsAdvance );
 }
 
 /// The lens as quiet as it goes: nothing but what a check turns on.
@@ -1024,6 +1045,26 @@ int runPassthrough( const Perturb& perturb )
 // --state: the GL state the host hands over is the state it gets back, and
 // a resize under a running instance keeps the track and the focus.
 //===========================================================================
+/// A host's own linked program, to be found bound again after each call.
+GLuint hostProgram()
+{
+	auto shader = []( GLenum type, const char* text ) {
+		const GLuint s = glCreateShader( type );
+		glShaderSource( s, 1, &text, nullptr );
+		glCompileShader( s );
+		return s;
+	};
+	const GLuint v = shader( GL_VERTEX_SHADER, "#version 410 core\nvoid main() { gl_Position = vec4( 0.0 ); }\n" );
+	const GLuint f = shader( GL_FRAGMENT_SHADER, "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n" );
+	const GLuint program = glCreateProgram();
+	glAttachShader( program, v );
+	glAttachShader( program, f );
+	glLinkProgram( program );
+	glDeleteShader( v );
+	glDeleteShader( f );
+	return program;
+}
+
 int runState( const Perturb& )
 {
 	std::printf( "\n=== state: the GL state the host hands over is the state it gets back, in every path; a resize keeps the track and the "
@@ -1060,6 +1101,9 @@ int runState( const Perturb& )
 		GLuint hostArray = 0, hostBuffer = 0;
 		glGenVertexArrays( 1, &hostArray );
 		glGenBuffers( 1, &hostBuffer );
+		const GLuint program0 = hostProgram();
+		const float texel[ 4 ] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		const GLuint hostTexture = makeTexture( 1, 1, texel );
 		int problems = 0;
 		std::string what;
 		for( int frame = 0; frame < 6; ++frame )
@@ -1075,8 +1119,17 @@ int runState( const Perturb& )
 			glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
 			glEnable( GL_SCISSOR_TEST );
 			glScissor( 0, 0, rig.width, rig.height );
-			glActiveTexture( GL_TEXTURE0 );
-			glUseProgram( 0 );
+			//The host's own texture on every unit a pass binds, its own
+			//program, and rows that are not packed four bytes.
+			for( int u = 8; u >= 0; --u )
+			{
+				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+				glBindTexture( GL_TEXTURE_2D, hostTexture );
+			}
+			glActiveTexture( GL_TEXTURE2 );
+			glUseProgram( program0 );
+			glPixelStorei( GL_PACK_ALIGNMENT, 2 );
+			glPixelStorei( GL_UNPACK_ALIGNMENT, 8 );
 			rig.plugin.SetTime( frame / 60.0 );
 			if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
 				return 1;
@@ -1103,20 +1156,24 @@ int runState( const Perturb& )
 			expect( viewport[ 0 ] == 0 && viewport[ 1 ] == 0 && viewport[ 2 ] == rig.width && viewport[ 3 ] == rig.height, "viewport" );
 			expect( array == static_cast< GLint >( hostArray ), "vertex-array" );
 			expect( buffer == static_cast< GLint >( hostBuffer ), "array-buffer" );
-			expect( program == 0, "program" );
-			expect( unit == GL_TEXTURE0, "active-unit" );
+			expect( program == static_cast< GLint >( program0 ), "program" );
+			expect( unit == GL_TEXTURE2, "active-unit" );
+			GLint pack = 0, unpack = 0;
+			glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+			glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
+			expect( pack == 2 && unpack == 8, "pixel-alignment" );
 			expect( fbo == static_cast< GLint >( rig.outputFBO ), "framebuffer" );
 			expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
 			expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
 			expect( !glIsEnabled( GL_PROGRAM_POINT_SIZE ), "point-size" );
 			expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
 			expect( mask[ 0 ] && mask[ 1 ] && mask[ 2 ] && mask[ 3 ], "colour-mask" );
-			for( int u = 0; u < 8; ++u )
+			for( int u = 0; u < 9; ++u )
 			{
 				GLint bound = 0;
 				glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
 				glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
-				expect( bound == 0, "texture-unit" );
+				expect( bound == static_cast< GLint >( hostTexture ), "texture-unit" );
 			}
 			glActiveTexture( GL_TEXTURE0 );
 			expect( glGetError() == GL_NO_ERROR, "gl-error" );
@@ -1125,12 +1182,83 @@ int runState( const Perturb& )
 		glDisable( GL_BLEND );
 		glBindVertexArray( 0 );
 		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glUseProgram( 0 );
+		glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+		for( int u = 8; u >= 0; --u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, 0 );
+		}
+		glDeleteTextures( 1, &hostTexture );
+		glDeleteProgram( program0 );
 		glDeleteVertexArrays( 1, &hostArray );
 		glDeleteBuffers( 1, &hostBuffer );
-		Check( problems == 0, fmt( "%-26s six frames, a resize on the third: viewport, vertex array, array buffer, program, active unit, "
-		                           "framebuffer, blend, scissor, point size, clear colour, colour mask, eight texture units, no GL error "
-		                           "(%d wrong:%s)",
+		Check( problems == 0, fmt( "%-26s six frames, a resize on the third: viewport, vertex array, array buffer, the host's program, "
+		                           "active unit, framebuffer, blend, scissor, point size, clear colour, colour mask, pixel alignment, the "
+		                           "host's texture on nine units, no GL error (%d wrong:%s)",
 		                           path.name, problems, what.empty() ? " none" : what.c_str() ) );
+	}
+
+	//InitGL and DeInitGL too: compiling through ffglex leaves the program at
+	//0, and building or freeing the quad leaves the vertex array and array
+	//buffer at 0 -- on a host that keeps its own bound across plugin calls.
+	{
+		GLuint hostArray = 0, hostBuffer = 0;
+		glGenVertexArrays( 1, &hostArray );
+		glGenBuffers( 1, &hostBuffer );
+		const GLuint program0 = hostProgram();
+		const float texel[ 4 ] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		const GLuint hostTexture = makeTexture( 1, 1, texel );
+		int problems = 0;
+		std::string what;
+		auto dirty = [ & ]() {
+			glBindVertexArray( hostArray );
+			glBindBuffer( GL_ARRAY_BUFFER, hostBuffer );
+			glUseProgram( program0 );
+			glActiveTexture( GL_TEXTURE0 );
+			glBindTexture( GL_TEXTURE_2D, hostTexture );
+		};
+		auto expect = [ & ]( const char* call ) {
+			GLint array = 0, buffer = 0, program = 0, bound = 0;
+			glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &array );
+			glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &buffer );
+			glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
+			auto one = [ & ]( bool ok, const char* name ) {
+				if( !ok )
+				{
+					++problems;
+					what += std::string( " " ) + call + ":" + name;
+				}
+			};
+			one( array == static_cast< GLint >( hostArray ), "vertex-array" );
+			one( buffer == static_cast< GLint >( hostBuffer ), "array-buffer" );
+			one( program == static_cast< GLint >( program0 ), "program" );
+			one( bound == static_cast< GLint >( hostTexture ), "texture" );
+		};
+		{
+			HyacinthPlugin plugin;
+			FFGLViewportStruct viewport = { 0, 0, 320, 180 };
+			dirty();
+			if( plugin.InitGL( &viewport ) != FF_SUCCESS )
+				return 1;
+			expect( "InitGL" );
+			dirty();
+			plugin.DeInitGL();
+			expect( "DeInitGL" );
+		}
+		glBindVertexArray( 0 );
+		glBindBuffer( GL_ARRAY_BUFFER, 0 );
+		glUseProgram( 0 );
+		glBindTexture( GL_TEXTURE_2D, 0 );
+		glDeleteTextures( 1, &hostTexture );
+		glDeleteProgram( program0 );
+		glDeleteVertexArrays( 1, &hostArray );
+		glDeleteBuffers( 1, &hostBuffer );
+		Check( problems == 0, fmt( "InitGL and DeInitGL on a host with its own vertex array, array buffer, program and texture bound: "
+		                           "all four found as they were (%d wrong:%s)",
+		                           problems, what.empty() ? " none" : what.c_str() ) );
 	}
 
 	//The track and the focus are the instance's, not the raster's: a host
@@ -2659,6 +2787,179 @@ int runClock( const Perturb& perturb )
 
 
 //===========================================================================
+// --repeats: Resolume draws each instant two or more times (preview, output,
+// thumbnails) with SetTime repeating the same time. A repeat must move
+// nothing: not the tracker, not the focus pull, not the orbs.
+//===========================================================================
+int runRepeats( const Perturb& perturb )
+{
+	std::printf( "\n=== repeats: every frame drawn three times at the same host time renders the take drawn once; on the wall clock "
+	             "the three draws of an instant agree; a clock stopped for more than 8 draws counts again\n" );
+	const Raster raster = kRasters.back();
+	const double within = drawsAgreeWithin();
+	auto worstApart = []( const Floats& a, const Floats& b ) {
+		double worst = 0.0;
+		for( size_t i = 0; i < a.size(); ++i )
+			worst = std::max( worst, static_cast< double >( std::fabs( a[ i ] - b[ i ] ) ) );
+		return worst;
+	};
+	//The host's clock: the ball rolls, the tracker follows it, the focus
+	//follows the track, the orbs drift and the flare sits on the track.
+	auto setup = [ & ]( Rig& rig ) {
+		rig.Option( PT_FOCUS, Focus::Track );
+		rig.Set( PT_FOCUS_SPEED, ParamFromFocusTau( 0.3 ) );
+		rig.Set( PT_ORBS, 0.6f );
+		rig.Set( PT_ORB_DRIFT, 1.0f );
+		rig.Set( PT_FLARE, 0.6f );
+		rig.Option( PT_FLARE_FROM, FlareFrom::Tracked );
+		applyPerturb( rig, perturb );
+		rig.beforeFrame = [ &rig ]( int f ) { rig.Upload( buildScene( rig.width, rig.height, rig.Seconds( f ) ) ); };
+	};
+	struct Take
+	{
+		Floats out;
+		HyacinthPlugin::TrackReadout track;
+		std::array< float, 2 > focus {};
+		int repeats = 0;
+	};
+	auto take = [ & ]( int repeat, Take& got ) {
+		Rig rig;
+		rig.repeat = repeat;
+		if( !rig.Init( raster.w, raster.h ) )
+			return false;
+		setup( rig );
+		if( !rig.Render( 90 ) )
+			return false;
+		got.out     = rig.Output();
+		got.track   = rig.plugin.ReadTrackForTest();
+		got.focus   = rig.plugin.ReadFocusForTest();
+		got.repeats = rig.plugin.RepeatDraws();
+		return true;
+	};
+	Take once, thrice;
+	if( !take( 1, once ) || !take( 3, thrice ) )
+		return 1;
+	const double trackWithin = g_software ? 1e-4 : 0.0;
+	const double trackApart  = std::max( { static_cast< double >( std::fabs( once.track.x - thrice.track.x ) ),
+                                          static_cast< double >( std::fabs( once.track.y - thrice.track.y ) ),
+                                          static_cast< double >( std::fabs( once.track.vx - thrice.track.vx ) ),
+                                          static_cast< double >( std::fabs( once.track.vy - thrice.track.vy ) ),
+                                          static_cast< double >( std::fabs( once.focus[ 0 ] - thrice.focus[ 0 ] ) ) } );
+	const double apart = worstApart( once.out, thrice.out );
+	Check( apart <= within && trackApart <= trackWithin && once.track.frames == thrice.track.frames && thrice.repeats == 180,
+	       fmt( "Track on the rolling ball, orbs, flare on the track, 90 frames: drawn three times an instant vs once, the output %.1e "
+	            "apart (%s), the track and focus %.1e apart (bound %.0e), the track %.0f frames old vs %.0f; %d draws taken as repeats "
+	            "(180 wanted)",
+	            apart, agreement( apart ).c_str(), trackApart, trackWithin, thrice.track.frames, once.track.frames, thrice.repeats ) );
+
+	//The wall clock, before the unit is settled (a host clock no vote can
+	//settle on): it moves between the draws of one instant, and the focus
+	//pull and the orbs must not.
+	{
+		Rig rig;
+		rig.timeUnit   = 1e5;
+		rig.clockScale = 0.0;
+		if( !rig.Init( raster.w, raster.h ) )
+			return 1;
+		rig.Option( PT_FOCUS, Focus::Manual );
+		rig.Set( PT_FOCUS_SPEED, ParamFromFocusTau( 0.5 ) );
+		rig.Set( PT_FOCUS_DEPTH, 0.1f );
+		rig.Set( PT_ORBS, 0.8f );
+		rig.Set( PT_ORB_DRIFT, 1.0f );
+		applyPerturb( rig, perturb );
+		double worst = 0.0;
+		for( int f = 0; f < 40; ++f )
+		{
+			if( f == 5 )
+				rig.Set( PT_FOCUS_DEPTH, 0.9f );
+			rig.plugin.SetTime( rig.timeOrigin + rig.Seconds( f ) * rig.timeUnit );
+			if( !rig.Draw() )
+				return 1;
+			const Floats first = rig.Output();
+			//What a host's next draws of the instant would wait for: its
+			//preview, then its output, a little later.
+			std::this_thread::sleep_for( std::chrono::milliseconds( 2 ) );
+			if( !rig.Draw() || !rig.Draw() )
+				return 1;
+			worst = std::max( worst, worstApart( first, rig.Output() ) );
+		}
+		Check( worst <= within, fmt( "the wall clock, a focus pull and 120 drifting orbs, 40 instants of three draws 2 ms apart: the "
+		                             "third draw %.1e from the first (%s)",
+		                             worst, agreement( worst ).c_str() ) );
+	}
+
+	//A host clock that has stopped is not a repeat for ever: past 8 draws
+	//the draws count again, and the tracker runs.
+	{
+		Rig rig;
+		if( !rig.Init( raster.w, raster.h ) )
+			return 1;
+		setup( rig );
+		rig.repeat = 20;
+		if( !rig.Render( 1 ) )
+			return 1;
+		const int repeats = rig.plugin.RepeatDraws();
+		const bool ran    = rig.plugin.TrackerRan();
+		Check( ( perturb.repeatsAdvance || repeats == 8 ) && ran,
+		       fmt( "20 draws at one host time: %d taken as repeats (8 wanted), the tracker ran on the last: %s", repeats,
+		            ran ? "yes" : "no" ) );
+	}
+	return Verdict();
+}
+
+
+//===========================================================================
+// --diag: the constructor is quick and touches no disk; the log folder is
+// made by InitGL, with mkdir(2), wherever it is -- a quote in its path too.
+// Its own process: diag::init runs once a process, at the first InitGL.
+//===========================================================================
+int runDiag( const Perturb& )
+{
+	std::printf( "\n=== diag: the first constructor takes well under a millisecond and makes no folder; InitGL makes the log folder, a "
+	             "quote in its path and all, and writes to it\n" );
+	std::string pattern = ( std::filesystem::temp_directory_path() / "hytest-diag-XXXXXX" ).string();
+	char* base          = mkdtemp( pattern.data() );
+	if( base == nullptr )
+		return 1;
+	const std::string folder = std::string( base ) + "/the stoat's logs/hyacinth";
+	setenv( "HYACINTH_LOG_DIR", folder.c_str(), 1 );
+	struct stat info {};
+	const auto start = std::chrono::steady_clock::now();
+	auto plugin      = std::make_unique< HyacinthPlugin >();
+	const double ms  = std::chrono::duration< double, std::milli >( std::chrono::steady_clock::now() - start ).count();
+	const bool before = stat( folder.c_str(), &info ) == 0;
+	Check( ms < 1.0 && !before, fmt( "the first constructor: %.3f ms (bound 1 ms); the log folder made by it: %s", ms, before ? "yes" : "no" ) );
+
+	FFGLViewportStruct viewport = { 0, 0, 64, 36 };
+	if( plugin->InitGL( &viewport ) != FF_SUCCESS )
+		return 1;
+	plugin->DeInitGL();
+	plugin.reset();
+	std::string log;
+	bool written = false;
+	if( DIR* dir = opendir( folder.c_str() ) )
+	{
+		while( dirent* entry = readdir( dir ) )
+		{
+			const std::string name = entry->d_name;
+			if( name.size() > 4 && name.compare( name.size() - 4, 4, ".log" ) == 0 )
+			{
+				std::ifstream file( folder + "/" + name );
+				std::stringstream text;
+				text << file.rdbuf();
+				written = text.str().find( "initialised" ) != std::string::npos;
+				log     = name;
+			}
+		}
+		closedir( dir );
+	}
+	Check( written, fmt( "InitGL with the log folder at \"%s\": %s", folder.c_str(),
+	                     written ? ( "made it and wrote 'initialised' to " + log ).c_str() : "no log written there" ) );
+	std::filesystem::remove_all( base );
+	return Verdict();
+}
+
+//===========================================================================
 // --bench: GPU time per frame from GL_TIME_ELAPSED.
 //===========================================================================
 int runBench()
@@ -2751,6 +3052,8 @@ const std::vector< CheckEntry >& checks()
 		{ "focus", runFocus, false },
 		{ "track", runTrack, false },
 		{ "clock", runClock, false },
+		{ "repeats", runRepeats, false },
+		{ "diag", runDiag, false },
 		{ "state", runState, false },
 		{ "cues", runCues, true },
 		{ "names", runNames, true },
@@ -2801,6 +3104,7 @@ int runNegative( bool offlineOnly = false )
 	add( "focus", runFocus, "the focus pulled at a constant rate", []( Perturb& p ) { p.hooks = kHookFocusLinear; } );
 	add( "track", runTrack, "the peak taken at the best candidate, no parabola", []( Perturb& p ) { p.hooks = kHookNoSubTexel; } );
 	add( "clock", runClock, "a millisecond host taken for a seconds one", []( Perturb& p ) { p.clockAsSeconds = true; } );
+	add( "repeats", runRepeats, "every draw of an instant advances the tracker and the clock", []( Perturb& p ) { p.repeatsAdvance = true; } );
 	add( "cues", runCues, "ramp every control between keys", []( Perturb& p ) { p.cuesRamp = true; } );
 
 	if( offlineOnly )
@@ -2853,6 +3157,7 @@ int main( int argc, char** argv )
 			             "  --size WxH        render size (default 1280x720)\n"
 			             "  --frames N        frames before reading back (default 30)\n"
 			             "  --fps N           the synthetic clock's rate (default 60)\n"
+			             "  --repeat N        draw every frame N times at the same host time, as Resolume does (default 1)\n"
 			             "  --set \"Name=V\"    set a parameter by its display name (an option by its name). Repeatable.\n"
 			             "  --at N \"Name=V\"  (with --out) set it at frame N instead; an event is released the frame after\n"
 			             "  --list            every parameter and its default\n"
@@ -2871,6 +3176,8 @@ int main( int argc, char** argv )
 			frames = std::atoi( argv[ ++i ] );
 		else if( argument == "--fps" && hasNext )
 			fps = std::strtod( argv[ ++i ], nullptr );
+		else if( argument == "--repeat" && hasNext )
+			g_repeat = std::max( 1, std::atoi( argv[ ++i ] ) );
 		else if( argument == "--frozen" )
 			still = true;
 		else if( argument == "--at" && i + 2 < argc )
