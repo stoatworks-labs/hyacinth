@@ -21,7 +21,7 @@ nearly bokeh.
 *Rendered by `hytest`, the offline harness, not captured from Resolume. Its own test street, the
 focus on the ball, a flare from one light, and the defaults otherwise.*
 
-> **Before you rely on this:** it's at **v0.1.0**, the first release, and very early days. Its
+> **Before you rely on this:** this is **v0.1.1**, and it's very early days. Its
 > behaviour is measured rather than asserted, by a
 > harness (`hytest`) that drives the plugin's own code in a headless GL context on one Apple
 > Silicon Mac (macOS 26), at 1280×720 and 320×180 and again on Apple's software renderer. A
@@ -29,15 +29,18 @@ focus on the ball, a flare from one light, and the defaults otherwise.*
 > light to within 0.4 %, whatever the aperture's shape. The blade corners point where the blades
 > are, upside down in front of focus. A ground plane's depth matches a pinhole camera's to three
 > parts in ten million. The tracker follows a moving subject to 0.06 px. At zero Mix the clip
-> comes through bit for bit. Sixteen models that are wrong on purpose and 21 one-character changes
-> to the shipped code are all caught, and all 42 controls measurably change the picture.
-> It's **never been loaded into Resolume on macOS**. The one host it has run in on a Mac is the
-> fleet's own test host, `oxbow`, for 120 frames.
-> On Windows it **has been in Resolume**: the release workflow's own build, in Resolume Arena
+> comes through bit for bit. Drawn three times for each frame, as Resolume draws it, it gives
+> exactly the picture it gives drawn once. Seventeen models that are wrong on purpose and 23
+> one-character changes to the shipped code are all caught, and all 42 controls measurably change
+> the picture.
+> On macOS, Resolume has only driven v0.1.1 through Arena's REST API: it loads in Arena 7.29, and
+> its six presets are listed, each recalls exactly, and each was drawn there as a still on a test
+> picture, never watched moving. The fleet's own test host, `oxbow`, has run it for 120 frames.
+> On Windows v0.1.0 **has been in Resolume**: the release workflow's own build, in Resolume Arena
 > 7.27.1 on a test machine with no GPU (software rendering). It registers, all 47 of its
 > parameters arrive as declared, it renders, Arena's log stays clean, and every control that can act
 > on a still picture changed Arena's picture. Focus Speed, which sets how fast the focus moves, can't
-> be judged on a still.
+> be judged on a still. v0.1.1 on Windows: WINDOWS_PENDING.
 > Nobody has held it up next to a real lens's picture yet. Try it on a spare layer before you put it
 > in a show.
 >
@@ -183,6 +186,13 @@ the way a focus puller's hand does, quickly at first then slowing (an exponentia
 constant), so automating Focus Depth or moving the focus point gives a pull, not a jump. The
 default is a fifth of a second. It runs on wall-clock time, whatever the frame rate.
 
+Resolume draws each frame more than once, for its preview, its output and its thumbnails, at the
+same time. From v0.1.1 only the first draw of a moment moves the tracker, the focus pull and the
+orbs; the others show the same picture. Before, the tracker took every draw as a new frame, so the
+preview and the output followed the subject differently, and a flare on a tracked light with it.
+And for the first moments after loading, while Hyacinth was still working out how Resolume counts
+time, the focus pull and the orbs crept on a little between the preview's draw and the output's.
+
 ---
 
 ## The Aperture group
@@ -276,7 +286,8 @@ of focus and blue behind, brighter for more blur) or **Tracker** (the picture, w
 box and the focus point). Depth and
 Blur are the quickest way to find out why something is or isn't sharp.
 
-**Mix** fades between the clip and the effect. At 0 the clip comes through untouched.
+**Mix** fades between the clip and the effect. At 0 the clip comes through untouched. It fades
+the alpha too: see Known limits.
 
 ---
 
@@ -308,17 +319,56 @@ values on a cue: the focus eases from one to the other.
 
 ---
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+presets for SW Hyacinth. Hyacinth has no Preset control of its own, so all six are Arena-only. Each
+sets the **Lens**, **Aperture**, **Highlights**, **Orbs** and **Flare** groups, and puts **Focus
+Speed** back to its default, a fifth of a second:
+
+- **Dreamy Swirl**: the dreamy background from the recipes. Round discs (Blade Curve 1) with
+  soap-bubble rims (Bubble +0.8), Cat Eye 0.6 and Swirl 0.5, so the background seems to turn round
+  the subject. Blur Size 4 % of the height.
+- **Anamorphic**: tall ovals (Squeeze 2), Flare at half from the Highlights with a strong Streak, a
+  few Ghosts and a little Dirt, and the highlights a little brighter.
+- **Concert Sparkle**: Mode **Bokeh Only**, Blur Size at its top. The picture stays sharp and its
+  lights grow wide discs; Highlights up, Threshold down a little, and 100 faint orbs.
+- **Mirror Lens**: the mirror lens's rings, Blur Size 5 %, a little less fringe.
+- **Hearts**: heart-shaped bokeh, Blur Size 5 %, and 80 heart-shaped orbs drifting.
+- **Vintage Flare**: an old lens. Five straight blades, Onion Rings, more fringe and Bubble, a
+  little Swirl, and a flare off the highlights with strong ghosts, halo, starburst and dirt. Blur
+  Size at its default, 3 %.
+
+`presets/arena.json`, in the source, has the exact values; the sections above say what each control
+does. Two things to know. **Bokeh Only** draws nothing unless Blur Size is above about 0.0125 on
+the slider (a disc of about a pixel at 1080p), so if you turn Concert Sparkle's Blur Size right
+down the discs vanish rather than shrink. And Vintage Flare's **Onion Rings** only show on wide discs: on a small clip, or with
+the focus close to the lights, turn Blur Size up to see them.
+
+There's nothing to install. The first time Arena or Avenue loads Hyacinth, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Hyacinth/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing. They leave the scene and the focus alone: **Depth From**, **Depth
+Invert**, **Plane Angle**, **Horizon**, **Radius**, **Depth Edges**, **Focus**, **Focus Depth**,
+**Track Size**, **Focus X** and **Focus Y**, **Light X** and **Light Y**, **Show**, **Mix** and
+Arena's own Opacity. **Grab** and the About buttons are presses and are never carried. Hyacinth only
+replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and it
+stays gone. Delete the whole `SW Hyacinth` folder to get them all back, or set the environment
+variable `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
+---
+
 ## Performance
 
 Measured on an Apple M4 Max with the plugin's own bench (`hytest --bench`), the median GPU time a
-frame:
+frame, for v0.1.1:
 
 | | 720p | 1080p | 4K |
 |---|---|---|---|
-| the defaults (Plane, Point) | 1.08 ms | 1.54 ms | 3.67 ms |
-| Bokeh Only, Blur Size at its top | 0.64 ms | 1.16 ms | 2.10 ms |
-| Subject, Track, Blur Size at its top | 1.56 ms | 2.36 ms | 5.41 ms |
-| Haze, flare, dirt, 400 orbs | 1.31 ms | 2.80 ms | 7.27 ms |
+| the defaults (Plane, Point) | 0.51 ms | 0.99 ms | 3.16 ms |
+| Bokeh Only, Blur Size at its top | 0.31 ms | 0.75 ms | 1.84 ms |
+| Subject, Track, Blur Size at its top | 1.09 ms | 1.75 ms | 4.78 ms |
+| Haze, flare, dirt, 400 orbs | 1.18 ms | 1.96 ms | 7.28 ms |
 
 Haze and Subject cost more than Plane or Radial, because they work the depth out of the picture
 each frame. Nothing here has been timed on Windows, or on a smaller GPU than this one.
@@ -350,6 +400,17 @@ expect a clip packed with its depth map. For an ordinary clip, use another sourc
 
 **Onion Rings does nothing.** The discs are too small to draw the rings. Turn Blur Size up.
 
+**Bokeh Only shows nothing at all.** Blur Size needs to be above about 0.0125 on the slider (a disc of
+about a pixel at 1080p) before any highlight's disc is drawn. Turn it up.
+
+**The preview and the output follow the subject differently.** From v0.1.1 they shouldn't.
+Resolume draws the same frame again for the preview, the output and a thumbnail, and each of those
+used to move the tracker on. If you still see it, it's a bug worth reporting, with the host and
+version.
+
+**A keyed clip turns black round the edges, or goes opaque.** That's the alpha at Mix 1: see Known
+limits.
+
 ---
 
 ## Known limits
@@ -362,9 +423,16 @@ expect a clip packed with its depth map. For an ordinary clip, use another sourc
   nothing has checked it on a subject that turns, grows or is hidden.
 - **Side by Side and Over Under output the picture half,** stretched to the frame, and at Mix 0 that
   stretched half is what comes through, not the packed clip.
-- **No presets.** The recipes above are the nearest thing. No browser demo yet either.
-- **Never loaded into Resolume on macOS**, and not compared against a real lens's picture. On
-  Windows it has only run on software rendering, against a still picture.
+- **The output's alpha is mix(clip alpha, 1, Mix),** so at Mix 1 a keyed clip becomes opaque, over
+  black where it was transparent. Defocused light spreads past the clip's edges, and keeping the
+  clip's alpha would cut it off there. Lower Mix keeps more of the clip's alpha.
+- **No Preset control**: the six presets are only in Resolume's own menu, and the recipes above are
+  the rest. No browser demo yet either.
+- **In Resolume, only driven through Arena's REST API.** On macOS, v0.1.1 loads in Arena 7.29 and
+  its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody has
+  watched it moving in Arena's window, and the v0.1.1 fixes are proven by the harness, not in
+  Resolume. It hasn't been compared against a real lens's picture. On Windows v0.1.0 has only run on
+  software rendering, against a still picture; v0.1.1 on Windows: WINDOWS_PENDING.
 
 ---
 
@@ -384,3 +452,11 @@ effect drew nothing, attach the log:
 macOS    ~/Library/Logs/hyacinth/hyacinth.YYYY-MM-DD.log
 Windows  %LOCALAPPDATA%\hyacinth\logs\hyacinth.YYYY-MM-DD.log
 ```
+
+The folder is made the first time the plugin writes to it. From v0.1.1 it's made without running a
+shell command, and on macOS an apostrophe in your home folder's name no longer stops the log being
+written.
+
+Before v0.1.1, Hyacinth could leave Resolume's own drawing state changed: the shader in use and the
+textures bound after every frame, and its vertex setup after loading. From v0.1.1 it hands all of
+it back as it found it, when it draws and when it's loaded and unloaded.

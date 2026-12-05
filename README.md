@@ -6,9 +6,10 @@
 > - **The aperture and the flare:** the disc's corners are its blades, upside down in front of focus. A starburst has N spikes for even N and 2N for odd. The ghosts lie on the line through the light and the centre.
 > - **Depth and focus:** a plane matches a pinhole camera's to 3e-7. The depth's edges land on the picture's, and the guided filter returns an exact linear function of the colour. A tracked subject is followed to 0.06 px RMS.
 > - **Passthrough:** at zero Mix the clip comes through bit for bit, and a sharp foreground hides the bokeh behind it bit for bit.
-> - **The checks can fail:** 16 negative controls and 21 one-character mutants show it.
+> - **Resolume's habits:** drawn three times an instant, as Resolume draws for its preview and output, the picture and the track are the frames drawn once, byte for byte. The host's GL state comes back as it was handed over.
+> - **The checks can fail:** 17 negative controls and 23 one-character mutants show it.
 >
-> On Windows it has been loaded into **Resolume Arena 7.27.1**, and every control that can act on a still picture changed Arena's picture. It has **never been loaded into Resolume on macOS**. Full details are under [Status](#status).
+> On macOS, v0.1.1 has been loaded into **Resolume Arena 7.29**, but Resolume has only driven it through its REST API: its six presets are listed, each recalls exactly, and each was drawn there as a still on a test picture, never watched moving. On Windows v0.1.0 was loaded into **Resolume Arena 7.27.1**, and every control that can act on a still picture changed Arena's picture; v0.1.1 on Windows: WINDOWS_PENDING. Full details are under [Status](#status).
 
 Shallow depth of field, bokeh and lens flare, as an FFGL effect for [Resolume](https://resolume.com) Arena and Avenue. Give the clip a depth: a ground plane to a horizon, a radius round a point, its luma, its haze, whatever looks like the subject, its alpha, or a depth map packed beside it. Focus on a distance, a point, or a thing the tracker follows. The rest of the picture falls out of focus, and its highlights become the aperture: seven blades, a mirror lens's ring, a star or a heart. Or leave the picture sharp and add only the bokeh. Add orbs, lens flare and dirt on the glass, all the same aperture.
 
@@ -137,13 +138,35 @@ The defaults:
 
 **Track** follows what was under the focus point when grabbed (or when Focus becomes Track, or Focus X or Y moves) and focuses at its depth. **Show Tracker** shows the box: green while it is sure, amber when it is less sure, red when it has lost the subject and is holding still. Press **Grab** to start again.
 
+## Presets in Resolume's preset menu
+
+From v0.1.1, Resolume's own preset menu (the dropdown at the top of the effect's panel) has six presets for SW Hyacinth. Hyacinth has no Preset control, so all six are Arena-only:
+
+- **Dreamy Swirl**: round discs (Blade Curve 1) with soap-bubble rims (Bubble +0.8), more cat's eye and Swirl 0.5, so the background seems to turn round the subject. Blur Size 4 %.
+- **Anamorphic**: tall ovals (Squeeze 2), a flare off every highlight with a long Streak and a few Ghosts, a little Dirt, highlights a little brighter.
+- **Concert Sparkle**: Bokeh Only with Blur Size at its top: the picture stays sharp and its lights grow wide discs. Highlights up, Threshold down a little, and 100 faint orbs.
+- **Mirror Lens**: a mirror lens's rings, Blur Size 5 %, less fringe.
+- **Hearts**: heart-shaped bokeh, Blur Size 5 %, with 80 heart-shaped orbs drifting.
+- **Vintage Flare**: an old lens: five straight blades, Onion Rings, more fringe and Bubble, a little Swirl, and a flare off the highlights with strong ghosts, halo, starburst and dirt. Blur Size at its default, 3 %.
+
+Every preset sets the Lens, Aperture, Highlights, Orbs and Flare groups (Focus Speed goes back to its default, a fifth of a second). `presets/arena.json` has the exact values; the [user guide](docs/USER-GUIDE.md) says what each control does. Concert Sparkle is Bokeh Only, which draws nothing unless Blur Size is above about 0.0125 on the slider (a disc of about a pixel at 1080p); Vintage Flare's Onion Rings show only on wide discs.
+
+There's nothing to install: the first time Arena or Avenue loads Hyacinth, it writes them into `Documents/Resolume Arena/Presets/Video Effects/SW Hyacinth/` (Avenue's own folders in Avenue) before Resolume reads that folder. Loaded anywhere but Resolume, it writes nothing. No preset touches the scene and the focus: Depth From, Depth Invert, Plane Angle, Horizon, Radius, Depth Edges, Focus, Focus Depth, Track Size, Focus X and Y, Light X and Y, Show, Mix or Arena's Opacity (Grab and the About buttons are presses, never carried). Hyacinth only replaces a preset it wrote and you haven't changed: edit one and yours stays, delete one and it stays gone. Delete the `SW Hyacinth` folder to get them all back, or set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.1.0** (2026-11-11), the first release, public at [github.com/stoatworks-labs/hyacinth](https://github.com/stoatworks-labs/hyacinth). CI builds it for macOS and Windows on every push. The [user guide](docs/USER-GUIDE.md) covers every control. No browser demo or OpenFX port yet.
+**v0.1.1.** v0.1.0 (2026-11-11) was the first release, public at [github.com/stoatworks-labs/hyacinth](https://github.com/stoatworks-labs/hyacinth). CI builds it for macOS and Windows on every push. The [user guide](docs/USER-GUIDE.md) covers every control. No browser demo or OpenFX port yet. v0.1.1 adds the presets above, and:
+
+- **Focus tracking, and a flare on a tracked light, follow the subject the same way in Resolume's preview and its output.** Resolume draws each frame more than once, and the tracker took every draw as a new frame, so it ran ahead and learned the subject's look two or three times as fast in one view as in another. A 45-frame film drawn three times an instant differed from the same film drawn once in 193,209 bytes; now in none.
+- **In the first moments after loading, the focus pull and the orbs no longer creep between the preview and output draws of one frame.**
+- **Hyacinth leaves Resolume's other drawing state as it found it**, its program, textures, framebuffers and pixel upload settings included, and when it is loaded and unloaded too.
+- **The log folder is made without a shell,** and it works when your home folder's path contains a quote (an apostrophe used to stop the log being written).
+
+**macOS, v0.1.1 in Resolume Arena 7.29**: Resolume has only driven it through its REST API. It loads, and every one of the six presets is listed under SW Hyacinth and recalls exactly the values `presets/arena.json` asks for, read back through the API. Each was drawn there as a still on a test picture; none was watched moving, so the tracking and the fixes above are proven by the harness, not in Resolume.
 
 ### Measured offline, on macOS
 
-`tools/verify.sh` passes on this machine (Apple M4 Max, macOS 26) against a fresh universal Release build. It runs every picture check at **two rasters**, 1280×720 and 320×180, and again on **Apple's software renderer** at 320×180. The harness writes its references from their own formulas, in double: the thin lens in distance, the aperture's outline, two circles' overlap, a pinhole's plane, the exponential ease.
+`tools/verify.sh` passes on this machine (Apple M4 Max, macOS 26) against a fresh universal Release build, its oxbow host step and its "Arena presets" step included. It runs every picture check at **two rasters**, 1280×720 and 320×180, and again on **Apple's software renderer** at 320×180. The harness writes its references from their own formulas, in double: the thin lens in distance, the aperture's outline, two circles' overlap, a pinhole's plane, the exponential ease.
 
 | check | result |
 | --- | --- |
@@ -159,17 +182,27 @@ The defaults:
 | `--track` | A textured subject moving 1.5 px a frame, 59 frames: **0.059 px** RMS, 0.10 px worst (bounds 0.375, 1.125), one grab, confidence at least 0.99. At 320×180: 0.13 px RMS. |
 | `--clock` | A host clock 499,217,238 ms in renders the same take as one starting at 0 s: **0.0** difference. |
 | `--passthrough` | Mix 0 gives back the clip **bit for bit**, and the in-focus half of a picture comes through bit for bit at Mix 1. |
-| `--state` | The host's GL state comes back on four paths, across a resize while tracking. |
+| `--state` | The host's GL state comes back on four paths, across a resize while tracking: from v0.1.1 its program, the texture on nine units, its framebuffers and pixel alignment too, and through InitGL and DeInitGL with the host's own vertex array, buffer, program and texture bound. v0.1.0 lost the program and the textures on every draw, and the vertex array and buffer in InitGL. |
+| `--repeats` | From v0.1.1. The tracked ball with orbs and a flare on the track, 90 frames drawn three times an instant: **bit for bit** the frames drawn once, the track and focus identical, all 180 extra draws taken as repeats. On the wall clock, before the clock's unit is known, the third draw of an instant is bit for bit the first. A host clock stopped for 20 draws counts again after 8. On v0.1.0 all three failed. On this GPU only: Apple's software renderer doesn't draw the same frame identically twice. |
+| Repeat draws | From v0.1.1, in verify.sh: a 45-frame film of the tracked street drawn three times an instant is byte for byte the film drawn once (v0.1.0: 193,209 bytes differed). |
+| `--diag` | From v0.1.1. The first constructor takes **0.044 ms** (bound 1 ms) and makes no log folder; InitGL makes it through a path with a quote in it, and writes. v0.1.0 wrote no log there. |
 | `--controls`, `--cues`, `--names` | No GL needed: every slider's ends and middle against the numbers above, cue sheets, and 47 parameter names. |
-| `--negative` | **16** deliberately wrong models, **16** caught. |
-| `tools/mutate.sh` | **21** one-character mutants (13 in the GLSL), **21** caught. |
+| `--negative` | **17** deliberately wrong models, **17** caught. |
+| `tools/mutate.sh` | **23** one-character mutants (13 in the GLSL, 10 in the C++), **23** caught. |
+| Arena presets | From v0.1.1: the preset XML compiled in is what `presets/arena.json` says (the preset kit's `build . --check`). |
 | `tools/sweep.py` | All **42** controls change the picture. |
 | shaders | All 25 assembled stages compile through `glslc`, not only through Apple's driver. |
 | the bundle | Universal (`x86_64 arm64`), exports `plugMain` and ad-hoc signs. `oxbow`, a stand-in host, reads `SW Hyacinth` / `HY01` / `effect` and renders 120 frames through `plugMain`. |
 
+### In Resolume, on macOS
+
+v0.1.1 in **Resolume Arena 7.29**, driven only through its REST API: it loads, all six presets are listed and each recalls exactly, and each was drawn as a still on a test picture. Nothing was watched moving there.
+
 ### In Resolume, on Windows
 
-The fleet's Arena gate ran the release workflow's own Windows build in **Resolume Arena 7.27.1** on win-lab, a test machine with no GPU (Mesa's software renderer): **9 passed, 0 failed, 1 skipped**.
+v0.1.1 on Windows: WINDOWS_PENDING.
+
+For v0.1.0, the fleet's Arena gate ran the release workflow's own Windows build in **Resolume Arena 7.27.1** on win-lab, a test machine with no GPU (Mesa's software renderer): **9 passed, 0 failed, 1 skipped**.
 
 - The DLL loads, registers as `HY01` (an effect) and appears in Arena's effect list.
 - All 48 parameters Arena shows (its own Opacity and the plugin's 47) match their names, order, types, ranges and defaults. The two names at FFGL's 16-character limit arrive whole.
@@ -178,18 +211,18 @@ The fleet's Arena gate ran the release workflow's own Windows build in **Resolum
 
 ### Cost
 
-GPU time per frame on an M4 Max, the median of 60:
+GPU time per frame on an M4 Max, the median of 60 (measured for v0.1.1):
 
 | | 720p | 1080p | 4K |
 | --- | --- | --- | --- |
-| defaults (Plane, Point) | 1.08 ms | 1.54 ms | 3.67 ms |
-| Bokeh Only, Blur Size at its top | 0.64 ms | 1.16 ms | 2.10 ms |
-| Subject, Track, Blur Size at its top | 1.56 ms | 2.36 ms | 5.41 ms |
-| Haze, flare, dirt, 400 orbs | 1.31 ms | 2.80 ms | 7.27 ms |
+| defaults (Plane, Point) | 0.51 ms | 0.99 ms | 3.16 ms |
+| Bokeh Only, Blur Size at its top | 0.31 ms | 0.75 ms | 1.84 ms |
+| Subject, Track, Blur Size at its top | 1.09 ms | 1.75 ms | 4.78 ms |
+| Haze, flare, dirt, 400 orbs | 1.18 ms | 1.96 ms | 7.28 ms |
 
 ### Not established
 
-- **Never loaded into Resolume on macOS.** On Windows, only on software rendering (win-lab), and only against a still picture.
+- **In Resolume on macOS, only driven through its REST API** (above): it loads, and its presets list, recall and draw as stills. Nobody has watched it in Arena's own window. On Windows, v0.1.0 only on software rendering (win-lab), and only against a still picture; v0.1.1 on Windows: WINDOWS_PENDING.
 - **Subject, Haze and the tracker** have been checked only on synthetic pictures: a red square on blue, a hazed scene of saturated patches, a textured patch translating. Nothing has checked a subject that turns, grows or is hidden. The tracker searches translation only.
 - **The depth estimators are guesses at depth,** not measurements of it. Plane and Radial are exact for the scenes they describe. Subject, Haze and Luma are only as right as their assumptions about the picture. A real depth map, packed Side by Side, beats all of them.
 - **Detail finer than 4 px** is softened in an estimated depth (the guided filter's coefficients are computed at a quarter of the resolution).
@@ -232,8 +265,10 @@ That runs everything:
 - a fresh universal build
 - the bundle's architecture and plist, an ad-hoc signature, and a host's view of it through `oxbow` (set `OXBOW=` to its binary)
 - every check at two rasters and on the software renderer
+- a film drawn three times an instant against the same film drawn once
 - the negative controls and the mutants
 - the sweep for dead controls
+- the Arena presets: the compiled-in XML against `presets/arena.json`
 - the render cost
 
 `CLAUDE.md` lists the checks one by one.
@@ -243,6 +278,8 @@ Render a frame of your own:
 ```bash
 ./build/hytest --out /tmp/hyacinth.png --set "Shape=Heart" --set "Mode=Bokeh Only" --set "Blur Size=1"
 ```
+
+The presets in Resolume's menu are written by hand in `presets/arena.json`. `arena_presets.py build .`, from the fleet's preset kit (stoatworks-backend/resolume-presets), turns that into the XML under `presets/arena/`, which is committed and compiled into the plugin, and `tools/verify.sh` checks it is current.
 
 ## License
 

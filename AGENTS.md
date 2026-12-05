@@ -2,6 +2,8 @@
 
 Read this before you change the lens model, the aperture, the guided filter, the tracker, a tolerance in the harness or a default.
 
+Public at github.com/stoatworks-labs/hyacinth, released at **v0.1.0** on 2026-11-11. **v0.1.1** adds Arena-native presets (six, below) and the fixes under "Resolume's habits, found for v0.1.1" in the traps. On macOS Resolume has only driven it through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+
 ## The idea
 
 **A thin lens focused at one distance blurs a point at another into a disc whose radius is linear in the difference of their NEARNESSES, not their distances.** A point at distance *d*, the lens focused at *s*, blurs to a circle of diameter *A f* |*s* − *d*| / (*d* (*s* − *f*)) = (*A f s* / (*s* − *f*)) · |1/*s* − 1/*d*|. So the plugin keeps depth as nearness *n* (1 near, 0 at infinity) and every circle of confusion is
@@ -55,6 +57,7 @@ Everything the plugin draws comes from that line, a depth for every pixel, and o
 - **The streak sends 4% of a light's energy** (`kStreakLight`). At first it sent 0.3% and was invisible at Streak 1. A real anamorphic flare is a few percent, and the control should do something at its top.
 - **The guided filter is the colour one, weighted** (see the traps). The luma version left an edge between two colours of similar luma soft over the whole window.
 - **Default Blur Size is 3% of the height per unit of nearness.** At 1080p the street's background lights, with focus on the ball, are 28 px discs. At 320×180 the same discs are 2 px and handed to the gather, so the sweep sets Blur Size to its top for the aperture's controls.
+- **A repeat draw that must grab still grabs.** The repeat guard skips the tracker's search, but a track that has never been taken (first frame, Focus just became Track, Grab pressed, Focus X or Y moved) is grabbed on whatever draw sees it: there is no state to draw from otherwise.
 - **The user guide** (`docs/USER-GUIDE.md`) was written when the repo landed in the fleet (2026-11-11), not with the build. The About block, generated from the website's entry, has four buttons (User guide, Project page, Source on GitHub, Support the work), so the plugin has 47 parameters.
 
 ## The traps actually hit
@@ -74,6 +77,19 @@ Everything the plugin draws comes from that line, a depth for every pixel, and o
 - **An equivalent mutant.** Mirroring the spikes (`across = q.x n.y + q.y n.x`) changed nothing: a regular iris with a vertex straight up is symmetric about both axes. It was replaced by one that miscounts the star's edges.
 - **A check that does not pin a least-squares fit passes a wrong one.** With the covariance's inverse given a wrong cofactor, the Subject edge still passed: any coefficients that separate two colours give a step. `--depth` now applies the plugin's own read-back coefficients to Luma, an exact linear function of the colour. The fit must return it, less the ridge's shrinkage.
 - **Allocate every buffer before binding anything.** The SDK's Scoped* bindings restore 0 on exit, not what was bound (the fleet's trap, kept from holofoil).
+- **A mutant line can't contain `||`.** `tools/mutate.sh` splits each mutant's fields on `|`, so an original or a replacement with `||` in it is cut in two. Pick a line without one.
+
+### Resolume's habits, found for v0.1.1
+
+Each was a real defect, and each has a check that fails on v0.1.0's code.
+
+**Resolume draws each instant two or more times** (its preview, its output, its thumbnails) with SetTime repeating the same time. The tracker stepped per draw: each repeat searched the same picture again, so its velocity (an average of the last few steps) fell toward zero, the template learned two or three times as fast, and the frame count ran ahead. The preview and the output followed the subject differently, and the flare on a Tracked light with it. **The fleet's repeat guard is `repeatDraw()` in `Hyacinth.cpp`**: a draw whose host time moved by less than `kRepeatSeconds` (0.0005, in raw units until the unit is known: a repeat is exactly 0 in either) moves nothing, not the tracker, the clock nor the vote's baseline, for up to `kMaxRepeats` (8) in a row; more is a host clock that has stopped, and the draws count again. A 45-frame film drawn three times an instant differed from the film drawn once in 193,209 bytes; now 0. `--repeats` failed all three of its checks on the old code.
+
+**Before the clock's unit is voted, the clock runs on the wall,** and the wall moves between the draws of one instant, so the focus pull and the orbs crept between the preview's draw and the output's in the first moments after loading. The guard skips `UpdateClock()` on a repeat, so the wall clock is read once an instant. `--repeats`' second case draws three times an instant 2 ms apart on the wall clock and wants the third draw bit for bit the first (v0.1.0: 0.42 apart).
+
+**`ScopedGLState` didn't put back everything the passes touch.** ffglex's Scoped* bindings and the passes' own unbinding leave 0 behind, not the host's: v0.1.0 handed back no program and nothing on any of the nine texture units after every draw, and InitGL (building the quad) left the host's vertex array and array buffer at 0. `SavedGLState` (`GLState.h`) now also saves and restores the program, the texture on each of `kUnits` (9, `Hyacinth.cpp`'s unit count), the draw and read framebuffers, the pixel pack and unpack buffers and the pack and unpack alignment; `ScopedGLState` unbinds the pack and unpack buffers for the passes (a `glTexImage2D( …, nullptr )` with the host's unpack buffer bound reads from it); InitGL and DeInitGL hold one too. `--state` found 60 items wrong over six frames, and InitGL's two, on the old code.
+
+**The log folder was made with `std::system( "mkdir -p '…'" )`**: a fork and exec on the host's thread, several milliseconds, and a quote in the path ended the shell's quoting, so no folder and no log. `Diag.cpp` now makes it with mkdir(2) one component at a time, from InitGL's first log line, never from the constructor. `--diag` makes the folder under a path with "the stoat's logs" in it (v0.1.0: nothing written). The constructor still touches the disk in one case: inside Arena or Avenue the first instance runs `installBundled` (the presets), whose logger (`presetLog`) calls `diag::init` itself so the line isn't lost.
 
 ## Verified, and assumed
 
@@ -89,14 +105,18 @@ Everything the plugin draws comes from that line, a depth for every pixel, and o
 - the plane against a pinhole camera; Radial; the packed depth halves; the guided filter's least-squares fit; Subject's edge on the picture's; Haze ranking known distances
 - the focus pull's exponential, and Point
 - a moving textured subject tracked well under a fine step
-- the clock's unit and origin; GL state handed back across a resize mid-track; bit-exact passthrough
+- the clock's unit and origin; GL state handed back across a resize mid-track, and through InitGL and DeInitGL (from v0.1.1 the program, nine texture units, framebuffers and pixel alignment too); bit-exact passthrough
+- from v0.1.1: three draws an instant render the take drawn once, bit for bit, track and focus included; on the wall clock the draws of one instant agree; a stopped clock counts again after 8 draws (`--repeats`, and verify.sh's 45-frame film)
+- from v0.1.1: the first constructor in 0.044 ms with no log folder made; InitGL makes it through a path with a quote (`--diag`)
+- from v0.1.1: in Resolume Arena 7.29 on macOS, through its REST API, the plugin loads, all six presets are listed and each recalls exactly (`arena_presets.py check`), and each was drawn as a still on a test picture (`arena_presets.py shots`); none was watched moving
 - every slider's range, cue sheets, 47 parameter names
 - a stand-in host (oxbow) loads it, reads its name, id and type, and renders 120 frames
-- on Windows, Resolume Arena 7.27.1 (win-lab, software rendering) loads the release workflow's DLL, reads all 47 parameters as declared, renders with a clean log, and every control that can act on a still changes its picture (plugin-bench's `arena/expect/hyacinth.json`: 9 passed, 0 failed, 1 skipped)
+- v0.1.0 on Windows: Resolume Arena 7.27.1 (win-lab, software rendering) loads the release workflow's DLL, reads all 47 parameters as declared, renders with a clean log, and every control that can act on a still changes its picture (plugin-bench's `arena/expect/hyacinth.json`: 9 passed, 0 failed, 1 skipped)
 
 **Assumed, not measured:**
 
-- That Resolume on macOS calls it as Arena on Windows and oxbow do. It has never been loaded in Resolume on a Mac.
+- That Resolume on macOS calls it as Arena on Windows and oxbow do. On a Mac, Arena 7.29 has only driven it through its REST API (the presets, as stills); the repeat guard and the GL state are proven by the harness against what Arena does, not watched in Arena.
+- v0.1.1 on Windows: WINDOWS_PENDING.
 - That Focus Speed follows Arena's frames. The gate's carrier is a still under a settled focus, so the pull is checked only offline.
 - That it looks right in Resolume on real footage, or on a real GPU on Windows: the gate ran on software rendering.
 - That Subject, Haze and the tracker work on real footage. They were checked only on synthetic pictures: a red square on blue, a hazed scene of saturated patches, a textured patch translating. Nothing has checked a subject that turns, scales or is occluded.
@@ -126,10 +146,12 @@ Every picture check runs at 1280×720 and 320×180, and again on Apple's softwar
 - **`--track`:** a sixth (RMS) and a half (worst) of the fine step, the step being the larger of half a template texel and half an analysis texel (Shimizu and Okutomi's bias for a parabola).
 - **`--clock`:** 1e-5 between the late and early hosts' takes; the phases are reduced in double before they become floats.
 - **`--state`, `--controls`, `--cues`, `--names`:** exact.
+- **`--repeats`:** bit for bit on the GPU, the track and focus to 0. It runs on this GPU only: Apple's software renderer doesn't draw the same frame identically twice (redraws after a program is linked differ by up to 5.7e-6, per `drawsAgreeWithin()` in hytest, and up to 6.8e-4 once the highlight gain has multiplied that), so a byte-for-byte claim can't be made there. The repeat counts are integers on any rasteriser.
+- **`--diag`:** the constructor's 1 ms bound is against a shell's fork and exec (several ms); the parameter table is microseconds. It runs once, not per raster: it is about the disk, not the picture.
 
 ## The negative controls and mutants
 
-**Negative controls.** `hytest --negative` runs 16 wrong models. Fourteen are built into the real shader through `SetHooksForTest`; two are in the harness (a millisecond clock taken as seconds, ramped cues). Every one must fail its check:
+**Negative controls.** `hytest --negative` runs 17 wrong models. Fourteen are built into the real shader through `SetHooksForTest`; one turns the plugin's repeat guard off through `SetRepeatGuardForTest` (not a hook bit); two are in the harness (a millisecond clock taken as seconds, ramped cues). Every one must fail its check:
 
 - the CoC from distance, not nearness
 - a disc as bright as its point whatever its size
@@ -146,9 +168,10 @@ Every picture check runs at 1280×720 and 320×180, and again on Apple's softwar
 - Side by Side's depth read from the picture's half
 - the estimated depth used raw, not guided
 - a millisecond clock taken as seconds
+- every draw of an instant advancing the tracker and the clock (v0.1.1, `--repeats`)
 - ramped cues
 
-**Mutants.** `tools/mutate.sh` changes one character of the shipped code and runs the one check that should see it, at both rasters. It makes 21 mutants: 13 in the GLSL, 8 in the C++. All 21 are caught.
+**Mutants.** `tools/mutate.sh` changes one character of the shipped code and runs the one check that should see it, at both rasters. It makes 23 mutants: 13 in the GLSL, 10 in the C++. All 23 are caught. v0.1.1 added two on the repeat guard, both caught by `--repeats`: no draw ever a repeat (`step >= 1.0`), and a stopped clock's draws taken as repeats for ever (`>=` for `<=`).
 
 ### The recorded GLSL mutation
 
@@ -179,9 +202,22 @@ Three more were inside 320×180's wider bounds: the cat's eye's openings a fifth
 
 `--bare` (no context) reports those as dead or barely alive, and that run exits 1 on purpose.
 
+## Arena-native presets (v0.1.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit (`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Dreamy Swirl, Anamorphic, Concert Sparkle (Bokeh Only), Mirror Lens, Hearts and Vintage Flare. Each sets Mode, Blur Size, the Aperture group, Highlights, Threshold, the Orbs group and the Flare group except Light X/Y; Focus Speed is carried at its default. Ledger keyed `HY01`.
+
+- **There is no Preset control, so every preset is Arena-only and `presets/arena.json` is written by hand.** Edit it, then run `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`, which writes `presets/arena/**.xml`. `cmake/ArenaPresets.cmake` (`arena_presets_embed(hyacinth_core … HY01)`) compiles that in, so commit both: the build needs nothing but CMake. verify.sh's "Arena presets" step runs the kit's `build . --check` and fails if the XML is stale; it is skipped loudly when the kit is missing (`ARENA_PRESETS_KIT` overrides the path).
+- **Choices are written by option NAME** ("Bokeh Only", "Heart", "Highlights"), looked up in `presets/arena-schema.json`'s stored values, never by position.
+- **`keep` (no preset touches them):** Depth From, Depth Invert, Plane Angle, Horizon, Radius, Depth Edges, Focus, Focus Depth, Track Size, Focus X, Focus Y, Light X, Light Y, Show, Mix and Arena's Opacity: the scene, the framing of the focus, and the output. Grab and the About block are presses and text: never carried.
+- **Bokeh Only needs Blur Size above about 0.0125 on the slider (a disc of about a pixel at 1080p) to draw anything**, and Onion Rings show only on wide discs. A Bokeh Only preset must keep Blur Size well up; Concert Sparkle has it at its top.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads the control list into `presets/arena-schema.json` (redo it when a control changes); `check` and `shots` need Arena restarted on the new build, because it reads the preset folder once, at startup.
+- **The install:** the constructor calls `installBundled` once per process, only inside Arena or Avenue. It replaces only a preset it wrote and the user hasn't edited, and never deletes one, so a renamed or dropped preset stays on users' disks: keep the names stable. `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the master, never here.
+- Names are file names: Arena drops commas from a listed name, and the kit's `build` refuses one.
+- In Arena 7.29 on macOS all six were listed, recalled exactly and drawn as stills, never watched moving.
+
 ## Not done
 
-- Never loaded into Resolume on macOS. On Windows, only on software rendering (win-lab), against a still.
-- No presets, no browser demo, no OpenFX port.
+- In Resolume on macOS, only driven through its REST API (v0.1.1, Arena 7.29: the presets listed, recalled and drawn as stills). On Windows, v0.1.0 only on software rendering (win-lab), against a still; v0.1.1 on Windows: WINDOWS_PENDING.
+- No Preset control (the six presets are Arena-only), no browser demo, no OpenFX port.
 - The fast guided filter's subsampling: detail finer than a quarter texel (4 px) is softened in Haze and Subject, and in Luma where a window's colour varies less than √ε.
 - The tracker follows translation only: no scale or rotation search.
