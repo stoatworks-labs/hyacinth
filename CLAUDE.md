@@ -7,7 +7,7 @@ Shallow depth of field, bokeh and lens flare for Resolume Arena/Avenue, as an FF
 - **Focus:** a set distance, the depth at a point, or the depth of whatever a tracker is following.
 - **Build:** C++/GLSL, CMake MODULE → universal `.bundle` (macOS).
 - **Identity:** MIT. ID `HY01`, display name `SW Hyacinth`, bundle `com.stoatworks.ffgl.hyacinth`, v0.1.1.
-- **Status:** public at `github.com/stoatworks-labs/hyacinth`, checked out at `~/Projects/resolume/hyacinth`. Released at v0.1.0 (2026-11-11); v0.1.1 next (the repeat guard, the host's GL state, no shell for the log folder, six Arena presets). On macOS, v0.1.1 has only been driven by Arena 7.29 through its REST API (presets listed, recalled, drawn as stills); on Windows the fleet's Arena gate passed v0.1.0 on Arena 7.27.1, and v0.1.1 on Windows: WINDOWS_PENDING.
+- **Status:** public at `github.com/stoatworks-labs/hyacinth`, checked out at `~/Projects/resolume/hyacinth`. Released at v0.1.0 (2026-11-11); v0.1.1 next (the repeat guard, the host's GL state, no shell for the log folder, six Arena presets). On macOS, v0.1.1 has only been driven by Arena 7.29 through its REST API (presets listed, recalled, drawn as stills); on Windows the fleet's Arena gate passed v0.1.0 on Arena 7.27.1, and v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 The name is an oblique reference: Hyacinth Bucket insisted it was pronounced "Bouquet", and bouquet is close to bokeh.
 
@@ -93,7 +93,7 @@ Read `AGENTS.md` before changing the lens model, the aperture, the guided filter
 
 ## Not done yet
 
-- **In Resolume on macOS, only driven through REST**: v0.1.1 loaded in Arena 7.29, all six presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills (`shots`), never checked moving. On Windows the fleet's Arena gate passed v0.1.0 on Arena 7.27.1 (plugin-bench, `arena/expect/hyacinth.json`); v0.1.1 on Windows: WINDOWS_PENDING. No Preset control (the presets are Arena-only), no browser demo, no OpenFX port.
+- **In Resolume on macOS, only driven through REST**: v0.1.1 loaded in Arena 7.29, all six presets listed and recalled exactly (`arena_presets.py check`) and drawn as stills (`shots`), never checked moving. On Windows the fleet's Arena gate passed v0.1.0 on Arena 7.27.1 (plugin-bench, `arena/expect/hyacinth.json`); v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped). No Preset control (the presets are Arena-only), no browser demo, no OpenFX port.
 
 ## Diagnostics
 

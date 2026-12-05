@@ -40,7 +40,7 @@ focus on the ball, a flare from one light, and the defaults otherwise.*
 > 7.27.1 on a test machine with no GPU (software rendering). It registers, all 47 of its
 > parameters arrive as declared, it renders, Arena's log stays clean, and every control that can act
 > on a still picture changed Arena's picture. Focus Speed, which sets how fast the focus moves, can't
-> be judged on a still. v0.1.1 on Windows: WINDOWS_PENDING.
+> be judged on a still. v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 > Nobody has held it up next to a real lens's picture yet. Try it on a spare layer before you put it
 > in a show.
 >
@@ -432,7 +432,7 @@ limits.
   its six presets are listed, recalled exactly and drawn as stills on a test picture; nobody has
   watched it moving in Arena's window, and the v0.1.1 fixes are proven by the harness, not in
   Resolume. It hasn't been compared against a real lens's picture. On Windows v0.1.0 has only run on
-  software rendering, against a still picture; v0.1.1 on Windows: WINDOWS_PENDING.
+  software rendering, against a still picture; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ---
 

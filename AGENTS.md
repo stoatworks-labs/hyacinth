@@ -2,7 +2,7 @@
 
 Read this before you change the lens model, the aperture, the guided filter, the tracker, a tolerance in the harness or a default.
 
-Public at github.com/stoatworks-labs/hyacinth, released at **v0.1.0** on 2026-11-11. **v0.1.1** adds Arena-native presets (six, below) and the fixes under "Resolume's habits, found for v0.1.1" in the traps. On macOS Resolume has only driven it through its REST API (the presets); v0.1.1 on Windows: WINDOWS_PENDING.
+Public at github.com/stoatworks-labs/hyacinth, released at **v0.1.0** on 2026-11-11. **v0.1.1** adds Arena-native presets (six, below) and the fixes under "Resolume's habits, found for v0.1.1" in the traps. On macOS Resolume has only driven it through its REST API (the presets); v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 ## The idea
 
@@ -116,7 +116,7 @@ Each was a real defect, and each has a check that fails on v0.1.0's code.
 **Assumed, not measured:**
 
 - That Resolume on macOS calls it as Arena on Windows and oxbow do. On a Mac, Arena 7.29 has only driven it through its REST API (the presets, as stills); the repeat guard and the GL state are proven by the harness against what Arena does, not watched in Arena.
-- v0.1.1 on Windows: WINDOWS_PENDING.
+- v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - That Focus Speed follows Arena's frames. The gate's carrier is a still under a settled focus, so the pull is checked only offline.
 - That it looks right in Resolume on real footage, or on a real GPU on Windows: the gate ran on software rendering.
 - That Subject, Haze and the tracker work on real footage. They were checked only on synthetic pictures: a red square on blue, a hazed scene of saturated patches, a textured patch translating. Nothing has checked a subject that turns, scales or is occluded.
@@ -217,7 +217,7 @@ Six presets in Resolume's own preset menu, written by the fleet kit (`~/Projects
 
 ## Not done
 
-- In Resolume on macOS, only driven through its REST API (v0.1.1, Arena 7.29: the presets listed, recalled and drawn as stills). On Windows, v0.1.0 only on software rendering (win-lab), against a still; v0.1.1 on Windows: WINDOWS_PENDING.
+- In Resolume on macOS, only driven through its REST API (v0.1.1, Arena 7.29: the presets listed, recalled and drawn as stills). On Windows, v0.1.0 only on software rendering (win-lab), against a still; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - No Preset control (the six presets are Arena-only), no browser demo, no OpenFX port.
 - The fast guided filter's subsampling: detail finer than a quarter texel (4 px) is softened in Haze and Subject, and in Luma where a window's colour varies less than √ε.
 - The tracker follows translation only: no scale or rotation search.

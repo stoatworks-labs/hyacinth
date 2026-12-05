@@ -9,7 +9,7 @@
 > - **Resolume's habits:** drawn three times an instant, as Resolume draws for its preview and output, the picture and the track are the frames drawn once, byte for byte. The host's GL state comes back as it was handed over.
 > - **The checks can fail:** 17 negative controls and 23 one-character mutants show it.
 >
-> On macOS, v0.1.1 has been loaded into **Resolume Arena 7.29**, but Resolume has only driven it through its REST API: its six presets are listed, each recalls exactly, and each was drawn there as a still on a test picture, never watched moving. On Windows v0.1.0 was loaded into **Resolume Arena 7.27.1**, and every control that can act on a still picture changed Arena's picture; v0.1.1 on Windows: WINDOWS_PENDING. Full details are under [Status](#status).
+> On macOS, v0.1.1 has been loaded into **Resolume Arena 7.29**, but Resolume has only driven it through its REST API: its six presets are listed, each recalls exactly, and each was drawn there as a still on a test picture, never watched moving. On Windows v0.1.0 was loaded into **Resolume Arena 7.27.1**, and every control that can act on a still picture changed Arena's picture; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped). Full details are under [Status](#status).
 
 Shallow depth of field, bokeh and lens flare, as an FFGL effect for [Resolume](https://resolume.com) Arena and Avenue. Give the clip a depth: a ground plane to a horizon, a radius round a point, its luma, its haze, whatever looks like the subject, its alpha, or a depth map packed beside it. Focus on a distance, a point, or a thing the tracker follows. The rest of the picture falls out of focus, and its highlights become the aperture: seven blades, a mirror lens's ring, a star or a heart. Or leave the picture sharp and add only the bokeh. Add orbs, lens flare and dirt on the glass, all the same aperture.
 
@@ -200,7 +200,7 @@ v0.1.1 in **Resolume Arena 7.29**, driven only through its REST API: it loads, a
 
 ### In Resolume, on Windows
 
-v0.1.1 on Windows: WINDOWS_PENDING.
+v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 
 For v0.1.0, the fleet's Arena gate ran the release workflow's own Windows build in **Resolume Arena 7.27.1** on win-lab, a test machine with no GPU (Mesa's software renderer): **9 passed, 0 failed, 1 skipped**.
 
@@ -222,7 +222,7 @@ GPU time per frame on an M4 Max, the median of 60 (measured for v0.1.1):
 
 ### Not established
 
-- **In Resolume on macOS, only driven through its REST API** (above): it loads, and its presets list, recall and draw as stills. Nobody has watched it in Arena's own window. On Windows, v0.1.0 only on software rendering (win-lab), and only against a still picture; v0.1.1 on Windows: WINDOWS_PENDING.
+- **In Resolume on macOS, only driven through its REST API** (above): it loads, and its presets list, recall and draw as stills. Nobody has watched it in Arena's own window. On Windows, v0.1.0 only on software rendering (win-lab), and only against a still picture; v0.1.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (1 skipped).
 - **Subject, Haze and the tracker** have been checked only on synthetic pictures: a red square on blue, a hazed scene of saturated patches, a textured patch translating. Nothing has checked a subject that turns, grows or is hidden. The tracker searches translation only.
 - **The depth estimators are guesses at depth,** not measurements of it. Plane and Radial are exact for the scenes they describe. Subject, Haze and Luma are only as right as their assumptions about the picture. A real depth map, packed Side by Side, beats all of them.
 - **Detail finer than 4 px** is softened in an estimated depth (the guided filter's coefficients are computed at a quarter of the resolution).
