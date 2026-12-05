@@ -27,15 +27,15 @@ The name is oblique: Hyacinth Bucket insisted on "Bouquet", and bouquet is nearl
 
 ## Download
 
-**[v0.1.0](https://github.com/stoatworks-labs/hyacinth/releases/tag/v0.1.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.1.1](https://github.com/stoatworks-labs/hyacinth/releases/tag/v0.1.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`hyacinth-0.1.0-macos-universal.dmg`](https://github.com/stoatworks-labs/hyacinth/releases/download/v0.1.0/hyacinth-0.1.0-macos-universal.dmg) | 286 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`hyacinth-macos-universal.zip`](https://github.com/stoatworks-labs/hyacinth/releases/latest/download/hyacinth-macos-universal.zip) | 239 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`hyacinth-0.1.1-macos-universal.dmg`](https://github.com/stoatworks-labs/hyacinth/releases/download/v0.1.1/hyacinth-0.1.1-macos-universal.dmg) | 332 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`hyacinth-macos-universal.zip`](https://github.com/stoatworks-labs/hyacinth/releases/latest/download/hyacinth-macos-universal.zip) | 279 KB |
 
 </details>
 
@@ -44,8 +44,8 @@ The name is oblique: Hyacinth Bucket insisted on "Bouquet", and bouquet is nearl
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`hyacinth-0.1.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/hyacinth/releases/download/v0.1.0/hyacinth-0.1.0-windows-x86_64-setup.exe) | 244 KB |
-| x64 · .zip archive | [`hyacinth-windows-x86_64.zip`](https://github.com/stoatworks-labs/hyacinth/releases/latest/download/hyacinth-windows-x86_64.zip) | 139 KB |
+| x64 · .exe installer | [`hyacinth-0.1.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/hyacinth/releases/download/v0.1.1/hyacinth-0.1.1-windows-x86_64-setup.exe) | 290 KB |
+| x64 · .zip archive | [`hyacinth-windows-x86_64.zip`](https://github.com/stoatworks-labs/hyacinth/releases/latest/download/hyacinth-windows-x86_64.zip) | 167 KB |
 
 </details>
 
